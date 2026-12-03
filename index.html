@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seeing other dimensions</title>
+<meta name="description" content="An interactive explorer: what does a cube look like to a creature living in a flat world? What would a 4D tesseract look like to us?">
+<meta property="og:title" content="Seeing other dimensions">
+<meta property="og:description" content="Pick an object and an observer from 1D to 4D, drag to rotate, and watch what they see, including time as an extra dimension.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: curious and clear, like a good science-museum exhibit
+   IDEA: a lab instrument for looking into other dimensions
+   PICTURE: the live view of what the observer sees, large, drag to rotate
+   COLOUR and TYPE: violet for the object, coral for the observer, ink ground; Space Grotesk + Inter
+   LAYOUT: title, then the view with controls beside it (stacked on phones), then the time strip */
+:root{color-scheme:light;--bg:#f4f2fb;--card:#ffffff;--ink:#17132b;--muted:#5d587a;--line:#dcd7ef;--obj:#5a46d8;--objfill:rgba(90,70,216,.18);--obs:#d9532b;--plane:rgba(90,70,216,.06)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f0c1c;--card:#181430;--ink:#efeafd;--muted:#a9a2c9;--line:#2d2750;--obj:#a594ff;--objfill:rgba(165,148,255,.22);--obs:#ff8a5c;--plane:rgba(165,148,255,.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f0c1c;--card:#181430;--ink:#efeafd;--muted:#a9a2c9;--line:#2d2750;--obj:#a594ff;--objfill:rgba(165,148,255,.22);--obs:#ff8a5c;--plane:rgba(165,148,255,.07)}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;font-weight:700;text-wrap:balance;max-width:18ch}
+h2{font-size:18px;font-weight:500;margin-bottom:8px}
+h3{font-size:14px;font-weight:500;color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+header p{max-width:62ch;color:var(--muted);margin:12px 0 0;font-size:17px}
+.lab{display:grid;gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-areas:"stage ctrl" "time ctrl";max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+@media (max-width:900px){.lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "ctrl" "time"}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stage{grid-area:stage}.ctrl{grid-area:ctrl;align-self:start}.time{grid-area:time}
+.fig{position:relative;height:clamp(290px,48vw,440px);border-radius:12px;overflow:hidden;touch-action:none;cursor:grab;outline-offset:3px}
+.fig:active{cursor:grabbing}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.tfig{position:relative;height:clamp(220px,30vw,280px)}
+.tfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{color:var(--muted);font-size:15px;margin:12px 0 0;min-height:3em}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot.obj{background:var(--obj)}.dot.obs{background:var(--obs)}
+.grp{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 15px Inter,system-ui,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,.fig:focus-visible,input:focus-visible{outline:2px solid var(--obj);outline-offset:2px}
+.chips button[aria-pressed=true]{background:var(--obj);border-color:var(--obj);color:#fff}
+.chips[data-c=obs] button[aria-pressed=true]{background:var(--obs);border-color:var(--obs)}
+.chips button[aria-pressed=true]::before{content:"\2713\00a0"}
+:root[data-theme=dark] .chips button[aria-pressed=true]{color:#120e22}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chips button[aria-pressed=true]{color:#120e22}}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.bar label{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--obj);height:28px}
+.dim{opacity:.4}
+.presets{display:grid;gap:8px}
+.presets button{text-align:left;padding:10px 14px;line-height:1.35}
+.presets small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+#copied{font-size:13px;color:var(--muted);display:block;margin-top:8px;overflow-wrap:anywhere}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>What would you see from another dimension?</h1>
+<p>Choose an object and a creature that lives in a world with fewer, equal or more dimensions. See what the creature actually sees. Drag the picture to rotate the object, even through directions the creature can't point to.</p>
+</header>
+<main class="lab">
+<section class="card stage" aria-label="What the observer sees">
+<h2>What the observer sees now</h2>
+<div class="fig" id="fig" tabindex="0" aria-label="Live view. Drag or use arrow keys to rotate the object."><canvas id="now"></canvas></div>
+<div class="bar">
+<button id="pp" type="button">Pause</button>
+<label id="slab">Position in the hidden direction (drag to move it yourself)<input type="range" id="pos" min="-2.5" max="2.5" step="0.01" value="0"></label>
+<button id="reset" type="button">Reset rotation</button>
+</div>
+<p class="cap" id="cap"></p>
+</section>
+<section class="card ctrl" aria-label="Controls">
+<div class="grp"><h3><span class="dot obj"></span>Object</h3><div class="chips" data-k="n" data-c="obj"><button data-v="1">1D line</button><button data-v="2">2D square</button><button data-v="3">3D cube</button><button data-v="4">4D tesseract</button></div></div>
+<div class="grp"><h3><span class="dot obs"></span>Observer lives in</h3><div class="chips" data-k="d" data-c="obs"><button data-v="1">1D</button><button data-v="2">2D</button><button data-v="3">3D</button><button data-v="4">4D</button></div></div>
+<div class="grp" id="modeg"><h3><span class="dot obj"></span>How they see it</h3><div class="chips" data-k="mode" data-c="obj"><button data-v="slice">Slice</button><button data-v="shadow">Shadow</button></div><p class="hint">Slice: the part that passes through their world. Shadow: the object flattened into their world. This only matters when the object has more dimensions than the observer's world.</p></div>
+<div class="grp"><h3>Motion</h3><div class="chips" data-k="tum" data-c="obj"><button data-v="off">Straight through</button><button data-v="on">Tumbling</button></div></div>
+<div class="grp"><h3>Try these</h3><div class="presets" id="presets">
+<button data-p="cube-in-2d-slice-straight">A cube visits Flatland<small>A 2D being sees shapes appear, change and vanish</small></button>
+<button data-p="tesseract-in-3d-slice-straight">A tesseract visits our world<small>What we would see if a 4D cube passed through</small></button>
+<button data-p="tesseract-in-3d-shadow-tumbling">The shadow of a tesseract<small>The famous cube-inside-a-cube picture</small></button>
+<button data-p="square-in-1d-slice-straight">A square visits Lineland<small>A 1D being sees only a line that grows and shrinks</small></button>
+</div></div>
+<button id="copy" type="button">Copy link to this view</button>
+<span id="copied" aria-live="polite"></span>
+</section>
+<section class="card time" aria-label="Time as an extra dimension">
+<h2>Time as an extra dimension</h2>
+<div class="tfig"><canvas id="time"></canvas></div>
+<p class="cap" id="tcap"></p>
+</section>
+</main>
+<footer>The objects are the simplest shape in each dimension: a line, a square, a cube and a tesseract (a 4D cube). Pictures of 4D are 3D shadows, because a screen can't show more than that.</footer>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const cv=$('#now'),cx=cv.getContext('2d'),tv=$('#time'),tx=tv.getContext('2d');
+let W=600,H=380,TW=600,TH=260,SC=66;
+function fit(c,g){const r=c.getBoundingClientRect(),dp=Math.min(2,window.devicePixelRatio||1);c.width=Math.max(1,Math.round(r.width*dp));c.height=Math.max(1,Math.round(r.height*dp));g.setTransform(dp,0,0,dp,0,0);return[r.width,r.height];}
+function resize(){[W,H]=fit(cv,cx);[TW,TH]=fit(tv,tx);SC=Math.min(W/9,H/5.4);}
+const ro=new ResizeObserver(resize);ro.observe(cv);ro.observe(tv);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S={n:3,d:2,mode:'slice',tum:'off',run:!reduce,t:0,ang:0.6,ux:0,uy:0,h:0,fc:0};
+let hist=[],lastKey='',C={};
+const ON={1:'line segment',2:'square',3:'cube',4:'tesseract'};
+const SLUG={1:'line',2:'square',3:'cube',4:'tesseract'};
+const WN={1:'line',2:'flat plane',3:'3D space',4:'4D space'};
+function colors(){const s=getComputedStyle(document.documentElement);['ink','muted','obj','objfill','obs','plane','line'].forEach(k=>C[k]=s.getPropertyValue('--'+k).trim());}
+colors();
+function cube(n){const V=[],E=[];for(let i=0;i<(1<<n);i++){const v=[];for(let b=0;b<n;b++)v.push(i&(1<<b)?1:-1);V.push(v);}for(let i=0;i<V.length;i++)for(let b=0;b<n;b++){const j=i^(1<<b);if(i<j)E.push([i,j]);}return{V,E};}
+const CU={1:cube(1),2:cube(2),3:cube(3),4:cube(4)};
+const PN={2:[[0,1,0.5]],3:[[0,2,0.5],[1,2,0.35],[0,1,0.2]],4:[[0,3,0.5],[1,3,0.3],[2,3,0.4],[0,1,0.15],[1,2,0.2]]};
+const PD={1:[],2:[[0,1,0.5]],3:[[0,2,0.5],[1,2,0.3],[0,1,0.2]],4:[[0,3,0.5],[1,3,0.3],[2,3,0.4],[0,2,0.2],[0,1,0.15]]};
+function rot(p,i,j,t){const c=Math.cos(t),s=Math.sin(t),q=p.slice();q[i]=p[i]*c-p[j]*s;q[j]=p[i]*s+p[j]*c;return q;}
+function rs(p,pl,t){for(const[i,j,s]of pl)p=rot(p,i,j,t*s);return p;}
+function R(p,dim,pl){p=rs(p,pl,S.ang);if(dim>=2)p=rot(p,0,dim-1,S.ux);if(dim>=3)p=rot(p,1,dim-1,S.uy);return p;}
+function cols(n,pl){const M=[];for(let j=0;j<n;j++){const e=Array(n).fill(0);e[j]=1;M.push(R(e,n,pl));}return M;}
+function clip(poly,a0,a1,c){const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length];const fp=a0*P[0]+a1*P[1]+c-1,fq=a0*Q[0]+a1*Q[1]+c-1;if(fp<=0)out.push(P);if((fp<=0)!==(fq<=0)){const u=fp/(fp-fq);out.push([P[0]+u*(Q[0]-P[0]),P[1]+u*(Q[1]-P[1])]);}}return out;}
+function from4(p){const k=3/(4.2-p[3]);return[p[0]*k,p[1]*k,p[2]*k];}
+function p3(d,p,ox,oy,sc){const q0=d===4?from4(p):p;let r=rot(q0,1,2,0.45);r=rot(r,0,2,0.35);const k=5/(6.5-r[2]);return[ox+r[0]*k*sc,oy-r[1]*k*sc];}
+function px(d,p){if(d===1)return[W/2+p[0]*SC,H/2];if(d===2)return[W/2+p[0]*SC,H/2-p[1]*SC];return p3(d,p,W/2,H/2+8,SC*0.85);}
+function txt(g,s,x,y,al,col){g.fillStyle=col||C.muted;g.font='13px Inter,system-ui,sans-serif';g.textAlign=al||'left';g.fillText(s,x,y);}
+function tri(x){return(2/Math.PI)*Math.asin(Math.sin(x));}
+function world(d){
+ if(d===1){cx.strokeStyle=C.muted;cx.lineWidth=2;cx.beginPath();cx.moveTo(16,H/2);cx.lineTo(W-16,H/2);cx.stroke();txt(cx,'their whole universe is this line',16,H/2-44);
+  const o=px(1,[-4]);cx.fillStyle=C.obs;cx.beginPath();cx.arc(o[0],o[1],8,0,7);cx.fill();txt(cx,'observer',o[0],o[1]+28,'center');}
+ else if(d===2){const x0=W/2-4.2*SC,y0=H/2-2.45*SC;cx.fillStyle=C.plane;cx.strokeStyle=C.line;cx.lineWidth=1;cx.fillRect(x0,y0,8.4*SC,4.9*SC);cx.strokeRect(x0,y0,8.4*SC,4.9*SC);txt(cx,'their whole universe is this flat plane',x0+10,y0+20);
+  const o=px(2,[-3.6,-1.85]);cx.fillStyle=C.obs;cx.beginPath();cx.arc(o[0],o[1],8,0,7);cx.fill();txt(cx,'observer',o[0]+14,o[1]+5);}
+ else if(d===3)txt(cx,'their 3D space (like ours)',14,24);
+ else txt(cx,'their 4D space, drawn as a 3D shadow',14,24);
+ txt(cx,'drag to rotate',W-14,H-14,'right');}
+function compute(){
+ const{n,d}=S,t=S.t;let edges=[],dots=[],fill=null,empty=false;const{V,E}=CU[n];
+ if(n<=d){const Q=V.map(v=>R(v.concat(Array(d-n).fill(0)),d,PD[d]));edges=E.map(([i,j])=>[Q[i],Q[j]]);dots=Q;}
+ else if(S.mode==='shadow'){const P=V.map(v=>{const q=R(v,n,PN[n]);let f=1;for(let j=d;j<n;j++)f*=3.4/(4.2-q[j]);return q.slice(0,d).map(x=>x*f);});edges=E.map(([i,j])=>[P[i],P[j]]);dots=P;}
+ else{const h=[S.h,0.3*Math.sin(0.5*t+1),0.2*Math.sin(0.4*t+2)];
+  if(d===3){const Q=V.map(v=>R(v,4,PN[4]));const X={};const hit=(i,j)=>{const k=i+'-'+j;if(k in X)return X[k];const a=Q[i][3]-h[0],b=Q[j][3]-h[0];let r=null;if(a*b<0){const u=a/(a-b);r=[0,1,2].map(m=>Q[i][m]+u*(Q[j][m]-Q[i][m]));}return X[k]=r;};
+   for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){const A=1<<a,B=1<<b;for(let i=0;i<16;i++){if(i&A||i&B)continue;const pts=[hit(i,i|A),hit(i,i|B),hit(i|A,i|A|B),hit(i|B,i|A|B)].filter(Boolean);if(pts.length===2)edges.push(pts);}}
+   dots=Object.values(X).filter(Boolean);empty=!edges.length;}
+  else{const M=cols(n,PN[n]);const co=i=>{let c=0;for(let j=d;j<n;j++)c+=M[i][j]*h[j-d];return c;};
+   if(d===1){let lo=-1e9,hi=1e9;for(let i=0;i<n;i++){const a=M[i][0],c=co(i);if(Math.abs(a)<1e-9){if(Math.abs(c)>1){lo=1;hi=0;}}else{const x1=(-1-c)/a,x2=(1-c)/a;lo=Math.max(lo,Math.min(x1,x2));hi=Math.min(hi,Math.max(x1,x2));}}
+    if(lo<hi){edges=[[[lo],[hi]]];dots=[[lo],[hi]];}else empty=true;}
+   else{let poly=[[-6,-6],[6,-6],[6,6],[-6,6]];for(let i=0;i<n&&poly.length;i++){const a0=M[i][0],a1=M[i][1],c=co(i);poly=clip(poly,a0,a1,c);if(poly.length)poly=clip(poly,-a0,-a1,-c);}
+    if(poly.length>=3){fill=poly;edges=poly.map((p,i)=>[p,poly[(i+1)%poly.length]]);dots=poly;}else empty=true;}}}
+ return{edges,dots,fill,empty};}
+function drawNow(r){const d=S.d;cx.clearRect(0,0,W,H);world(d);
+ if(r.fill){cx.fillStyle=C.objfill;cx.beginPath();r.fill.forEach((p,i)=>{const s=px(d,p);i?cx.lineTo(s[0],s[1]):cx.moveTo(s[0],s[1]);});cx.closePath();cx.fill();}
+ cx.strokeStyle=C.obj;cx.lineWidth=d===1?9:2.4;cx.lineCap='round';
+ r.edges.forEach(([a,b])=>{const p=px(d,a),q=px(d,b);cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.stroke();});
+ cx.fillStyle=C.obj;r.dots.forEach(p=>{const s=px(d,p);cx.beginPath();cx.arc(s[0],s[1],d===1?5.5:3.8,0,7);cx.fill();});
+ if(r.empty)txt(cx,'nothing here right now: the object is outside their world',W/2,d===1?H/2-16:H/2,'center',C.ink);}
+function arrowUp(g,x,y1,y2){g.strokeStyle=C.muted;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y1);g.lineTo(x,y2);g.moveTo(x-5,y2+7);g.lineTo(x,y2);g.lineTo(x+5,y2+7);g.stroke();}
+function maxHist(){return S.d===1?Math.floor((TH-60)/2):S.d===2?Math.max(30,Math.floor((TH-120)/1.4)):100;}
+function drawHist(){const d=S.d;tx.clearRect(0,0,TW,TH);
+ if(d===1){const s1=Math.min(TW/10,60),base=TH-36;arrowUp(tx,22,base,16);txt(tx,'time',32,24);txt(tx,'now',32,base+4);
+  tx.strokeStyle=C.line;tx.lineWidth=1;tx.beginPath();tx.moveTo(48,base+10);tx.lineTo(TW-12,base+10);tx.stroke();txt(tx,'their line (space)',TW/2,base+28,'center');
+  tx.fillStyle=C.obj;hist.forEach((r,k)=>{const y=base-k*2;r.edges.forEach(([a,b])=>{const x1=TW/2+a[0]*s1,x2=TW/2+b[0]*s1;tx.fillRect(Math.min(x1,x2),y-2,Math.max(2,Math.abs(x2-x1)),2);});});}
+ else if(d===2){const s2=Math.min(TW/11,TH/6.5),base=TH-56,step=1.4;arrowUp(tx,22,base+24,16);txt(tx,'time',32,24);
+  for(let k=hist.length-1;k>=0;k--){const r=hist[k],a=Math.max(0.1,1-k/Math.max(1,hist.length)*0.85),oy=base-k*step;
+   const sp=p=>[TW/2+p[0]*s2+p[1]*s2*0.35,oy-p[1]*s2*0.35];
+   if(r.fill&&k%6===0){tx.globalAlpha=a*0.5;tx.fillStyle=C.objfill;tx.beginPath();r.fill.forEach((p,i)=>{const s=sp(p);i?tx.lineTo(s[0],s[1]):tx.moveTo(s[0],s[1]);});tx.closePath();tx.fill();}
+   tx.globalAlpha=k===0?1:0.55*a;tx.strokeStyle=C.obj;tx.lineWidth=k===0?2.2:1;
+   r.edges.forEach(([p,q])=>{const A=sp(p),B=sp(q);tx.beginPath();tx.moveTo(A[0],A[1]);tx.lineTo(B[0],B[1]);tx.stroke();});}
+  tx.globalAlpha=1;txt(tx,'bottom layer = now, higher layers = earlier',TW-12,TH-12,'right');}
+ else{const N=TW<480?4:6,gap=15,pw=(TW-16)/N;
+  tx.strokeStyle=C.muted;tx.lineWidth=1.5;tx.beginPath();tx.moveTo(56,TH-18);tx.lineTo(TW-16,TH-18);tx.lineTo(TW-23,TH-23);tx.moveTo(TW-16,TH-18);tx.lineTo(TW-23,TH-13);tx.stroke();txt(tx,'time',12,TH-13);
+  for(let i=0;i<N;i++){const k=(N-1-i)*gap,r=hist[k],ox=8+pw*i+pw/2,oy=(TH-50)/2+6;
+   tx.strokeStyle=C.line;tx.lineWidth=1;tx.strokeRect(8+pw*i+3,8,pw-6,TH-58);
+   txt(tx,i===N-1?'now':'earlier',ox,TH-36,'center');
+   if(!r)continue;tx.strokeStyle=C.obj;tx.lineWidth=1.4;const sc=Math.min(pw,TH-60)/4.6;
+   r.edges.forEach(([a,b])=>{const p=p3(d,a,ox,oy,sc),q=p3(d,b,ox,oy,sc);tx.beginPath();tx.moveTo(p[0],p[1]);tx.lineTo(q[0],q[1]);tx.stroke();});
+   if(r.empty)txt(tx,'empty',ox,oy,'center');}}}
+const pos=$('#pos'),pp=$('#pp');
+function frame(){
+ S.fc++;if(S.fc%30===0)colors();
+ if(S.run){S.t+=0.012;if(S.tum==='on')S.ang+=0.012;S.h=2.3*tri(0.8*S.t);pos.value=S.h.toFixed(2);}
+ const r=compute();drawNow(r);
+ const key=[S.n,S.d,S.mode,S.ang.toFixed(3),S.ux.toFixed(3),S.uy.toFixed(3),S.h.toFixed(3)].join();
+ if(key!==lastKey&&S.fc%2===0){lastKey=key;hist.unshift(r);const mx=maxHist();if(hist.length>mx)hist.length=mx;}
+ drawHist();requestAnimationFrame(frame);}
+function shapeOf(n,d){if(d===1)return'a single piece of line that grows, shrinks and disappears';if(d===2)return n===3?'a flat shape (a triangle, square or hexagon, depending on the angle)':'a flat shape that keeps changing its number of sides';return'a 3D solid that changes from a small corner shape into a cube or an octahedron-like shape and back';}
+function caption(){const{n,d,mode}=S,o=ON[n],w=WN[d];let s;
+ if(n===d)s=`A ${d}D being sees the whole ${o}. It fits completely inside their ${w}, so they can move around it and see it from every side.`;
+ else if(n<d)s=`The ${o} sits inside their ${w} as a ${n===1?'thin stick':n===2?'flat sheet':'solid block'} with no thickness in the extra direction${d-n>1?'s':''}. They can see all of it from any angle.`;
+ else if(mode==='slice')s=`The ${o} is too big for their ${w}. They only see the part that crosses their world: ${shapeOf(n,d)}. To them, something appears from nowhere, changes shape and vanishes.`;
+ else s=`This is the shadow the ${o} casts into their ${w}. Corners and edges pile on top of each other, so lengths and angles look wrong, the way a cube's shadow looks wrong to a flat being.`;
+ if(d===4)s+=' We live in 3D, so this is only a 3D shadow of what they see.';
+ $('#cap').textContent=s;
+ let tc;
+ if(d===1)tc='Each moment, the 1D observer sees only a piece of line. Stacking those pieces through time draws a 2D shape: time works like their missing second dimension.';
+ else if(d===2)tc='Each moment, the 2D observer sees one flat shape. Stacking the shapes through time builds a 3D solid. With "Straight through" and the cube, the stack rebuilds the cube.';
+ else tc=`For a ${d}D observer, time would be dimension number ${d+1}. A screen can't stack ${d===3?'3D shapes into 4D':'4D shapes into 5D'}, so the moments are shown side by side like a film strip.`;
+ $('#tcap').textContent=tc;
+ $('#modeg').classList.toggle('dim',n<=d);
+ $('#slab').classList.toggle('dim',!(n>d&&mode==='slice'));}
+function hashName(){return`${SLUG[S.n]}-in-${S.d}d-${S.mode}-${S.tum==='on'?'tumbling':'straight'}`;}
+function sync(keepHash){hist=[];lastKey='';
+ $$('.chips').forEach(g=>{const k=g.dataset.k;g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(S[k]))));});
+ caption();if(!keepHash){try{history.replaceState(null,'','#'+hashName());}catch(e){}}}
+function readHash(){const m=/^#(line|square|cube|tesseract)-in-([1-4])d-(slice|shadow)-(straight|tumbling)$/.exec(location.hash);if(!m)return false;
+ S.n={line:1,square:2,cube:3,tesseract:4}[m[1]];S.d=+m[2];S.mode=m[3];S.tum=m[4]==='tumbling'?'on':'off';S.ux=S.uy=0;return true;}
+$$('.chips button').forEach(b=>b.addEventListener('click',()=>{const k=b.parentElement.dataset.k;S[k]=(k==='n'||k==='d')?+b.dataset.v:b.dataset.v;sync();}));
+$$('#presets button').forEach(b=>b.addEventListener('click',()=>{try{history.replaceState(null,'','#'+b.dataset.p);}catch(e){}readHash();if(!S.run)toggle();sync(true);$('#fig').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});}));
+window.addEventListener('hashchange',()=>{if(readHash())sync(true);});
+function toggle(){S.run=!S.run;pp.textContent=S.run?'Pause':'Play';}
+pp.addEventListener('click',toggle);
+pos.addEventListener('input',()=>{if(S.run)toggle();S.h=+pos.value;});
+$('#reset').addEventListener('click',()=>{S.ux=0;S.uy=0;});
+const fig=$('#fig');let drag=null;
+fig.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};fig.setPointerCapture(e.pointerId);});
+fig.addEventListener('pointermove',e=>{if(!drag)return;S.ux+=(e.clientX-drag.x)*0.01;S.uy+=(e.clientY-drag.y)*0.01;drag={x:e.clientX,y:e.clientY};});
+const end=()=>{drag=null;};fig.addEventListener('pointerup',end);fig.addEventListener('pointercancel',end);
+fig.addEventListener('keydown',e=>{const k={ArrowLeft:[-0.1,0],ArrowRight:[0.1,0],ArrowUp:[0,-0.1],ArrowDown:[0,0.1]}[e.key];if(k){e.preventDefault();S.ux+=k[0];S.uy+=k[1];}});
+$('#copy').addEventListener('click',async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);$('#copied').textContent='Link copied. Share it to open this exact view.';}catch(e){$('#copied').textContent='Copy this link: '+url;}});
+pp.textContent=S.run?'Pause':'Play';
+readHash();sync(!!location.hash);resize();frame();
+}
+</script>
+</body>
+</html>
